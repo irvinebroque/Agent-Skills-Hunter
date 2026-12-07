@@ -459,7 +459,8 @@ python3 build.py
 
 ### 部署平台支持
 
-- Cloudflare Pages（推荐）
+- [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/)（推荐，使用 [`cf` CLI](https://developers.cloudflare.com/cf/) 自动配置并托管静态资产）
+- Cloudflare Pages
 - GitHub Pages
 - Vercel
 - Netlify
@@ -469,14 +470,33 @@ python3 build.py
 
 选择"创建网站"时自动执行：
 
-1. **复制模板**:
+1. **复制模板并构建静态页面**:
    ```bash
    cp -r references/website-template <workspace>/website
    cd <workspace>/website
    python3 build.py
    ```
 
-2. **初始化 Git**:
+2. **使用 `cf` CLI 初始化并部署到 Cloudflare Workers（推荐）**:
+   先安装并登录 [`cf` CLI](https://developers.cloudflare.com/cf/)（需 Node.js 22.18+）：
+   ```bash
+   npm install --global cf
+   cf auth login
+   ```
+
+   在已生成 `dist/` 的目录中运行 `cf init .`，`cf` 会自动检测静态输出目录并生成 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 及 `dev` / `build` / `deploy` 脚本：
+   ```bash
+   cf init .
+   cf dev       # 本地预览
+   cf deploy    # 部署到 Cloudflare Workers
+   ```
+
+   也可以跳过初始化，直接部署已构建的静态目录：
+   ```bash
+   cf deploy ./dist
+   ```
+
+3. **初始化 Git 并配置自动构建（可选）**:
    ```bash
    git init
    git add -A
@@ -484,9 +504,13 @@ python3 build.py
    gh repo create daily-news-web --public --source=. --push
    ```
 
-3. **配置 Cloudflare Pages**:
-   - Build command: `python3 build.py`
-   - Build output: `dist`
+   - **Cloudflare Workers（[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)）**:
+     - 在 Cloudflare 控制台 **Workers & Pages** → **Create application** 连接 GitHub 仓库
+     - Build command: `python3 build.py`
+     - Deploy command: `npx cf deploy`（已提交 `cf init .` 配置）或 `npx cf deploy ./dist`
+   - **Cloudflare Pages**:
+     - Build command: `python3 build.py`
+     - Build output: `dist`
 
 ### 日报生成后的流程
 
@@ -499,7 +523,7 @@ python3 build.py
 日报已生成：output/2026-01-28.md
 
 是否需要部署到网站？
-1. 是，创建网站（Cloudflare Pages）
+1. 是，创建网站（Cloudflare Workers）
 2. 否，仅保存 Markdown
 ```
 
@@ -510,14 +534,22 @@ python3 build.py
 日报已生成：output/2026-01-28.md
 
 网站更新选项：
-1. 立即构建并推送（自动部署到 Cloudflare）
-2. 仅构建，稍后手动推送
+1. 立即构建并部署到 Cloudflare Workers（或推送 Git 触发自动部署）
+2. 仅构建，稍后手动部署/推送
 3. 不更新网站
 ```
 
-### 自动推送命令
+### 自动部署 / 推送命令
 
-选择"立即构建并推送"时执行：
+选择"立即构建并部署"时，使用 `cf` CLI 部署到 Cloudflare Workers：
+
+```bash
+cd <workspace>/website
+python3 build.py
+cf deploy                           # 已配置 cloudflare.config.ts，或使用 cf deploy ./dist
+```
+
+如使用 Git 自动部署，执行构建并推送：
 
 ```bash
 cd <workspace>/website
@@ -527,16 +559,19 @@ git commit -m "Add daily report for $(date +%Y-%m-%d)"
 git push origin main
 ```
 
-Cloudflare Pages 检测到 `main` 分支推送后自动重新部署。
+Cloudflare Workers（Workers Builds）或 Cloudflare Pages 检测到 `main` 分支推送后自动重新部署。
 
-### 手动推送流程
+### 手动部署 / 推送流程
 
-如果用户选择稍后手动推送：
+如果用户选择稍后手动更新：
 
 ```bash
 # 随时手动执行
 cd <workspace>/website
 python3 build.py                    # 重新构建网站
+cf deploy                           # 直接部署到 Cloudflare Workers（或 cf deploy ./dist）
+
+# 如使用 Git 自动部署：
 git add -A
 git commit -m "Add report for YYYY-MM-DD"
 git push origin main                # 触发 Cloudflare 部署
@@ -544,14 +579,18 @@ git push origin main                # 触发 Cloudflare 部署
 
 ### 网站配置
 
-首次创建网站时需配置：
+首次创建网站时可按需选择部署方式：
 
-1. **GitHub 仓库**：推送 website 目录到 GitHub
+1. **Cloudflare Workers（推荐）**：
+   - **CLI 自动配置部署**：运行 `python3 build.py` 生成 `dist/` 后，执行 `cf init .` 自动生成 `cloudflare.config.ts`，再执行 `cf deploy`（或直接 `cf deploy ./dist`）。
+   - **Git 自动部署（[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)）**：推送 `website` 目录到 GitHub，在 Cloudflare 控制台连接仓库，配置 Build command `python3 build.py`、Deploy command `npx cf deploy`（或 `npx cf deploy ./dist`）。
+   - **自定义域名**（可选）：在 `cloudflare.config.ts` 的 `worker.domains` 中配置，或在 Cloudflare 控制台的 Worker 设置中添加。
 2. **Cloudflare Pages**：
+   - **GitHub 仓库**：推送 website 目录到 GitHub
    - 连接 GitHub 仓库
    - Build command: `python3 build.py`
    - Build output: `dist`
-3. **自定义域名**（可选）：在 Cloudflare Pages 设置中添加
+   - **自定义域名**（可选）：在 Cloudflare Pages 设置中添加
 
 详细配置见 `<workspace>/website/README.md`
 
