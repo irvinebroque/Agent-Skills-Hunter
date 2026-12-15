@@ -14,7 +14,7 @@
 
 ### 1. 初始化网站
 
-将模板复制到 `website/` 后，在包含 `output/` 日报的工作目录下执行：
+将模板复制到 `website/` 后，确认 `build.py` 中的 `workspace` 指向实际工作目录，且 `output/` 已有日报。在该工作目录下执行：
 
 ```bash
 python3 website/build.py
@@ -22,9 +22,9 @@ python3 website/build.py
 
 ### 2. 部署到 Cloudflare Workers（推荐）
 
-Cloudflare Workers 原生支持[静态资产托管](https://developers.cloudflare.com/workers/static-assets/)，可通过 [`cf` CLI](https://developers.cloudflare.com/cf/) 自动配置并部署：
+Cloudflare Workers 原生支持[静态资产托管](https://developers.cloudflare.com/workers/static-assets/)，可通过 [`cf` CLI](https://developers.cloudflare.com/cf/) 直接部署已构建的静态资产：
 
-#### 方式 A：使用 `cf` CLI（自动配置）
+#### 方式 A：使用 `cf` CLI 部署静态目录
 
 1. 安装并登录 `cf` CLI（请使用受支持的 Node.js LTS 版本的最新补丁版）：
 
@@ -33,18 +33,16 @@ npm install --global cf@latest
 cf auth login
 ```
 
-2. 在已执行 `python3 build.py` 生成 `dist/` 的目录中运行 `cf init .`，自动检测静态输出目录并生成 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 等配置文件，然后本地预览并部署：
+2. 确认已生成 `website/dist/index.html`。可在本地浏览器打开该文件，或按需部署远程预览：
 
 ```bash
 cd website
-cf init .      # 自动检测 dist/ 并生成配置
-cf dev         # 本地预览
-cf deploy      # 部署到 Cloudflare Workers
+cf previews deploy ./dist --preview-name daily-news
 ```
 
-如需自定义 Worker 名称、域名（`worker.domains`）或静态资产行为，可直接编辑生成的 `cloudflare.config.ts`。
+如需自定义 Worker 名称、域名（`worker.domains`）或静态资产行为，可选用 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 配置。
 
-如果不想在目录中添加配置文件，也可以在构建完成后直接部署静态目录：
+确认后在 `website/` 目录部署 `dist/`，即使已运行 `cf init .` 也应指定静态目录：
 
 ```bash
 cf deploy ./dist
@@ -62,7 +60,7 @@ gh repo create daily-news-web --public --source=. --push
 
 然后在 Cloudflare 控制台 **Workers & Pages** → **Create application** 连接 GitHub 仓库（详见 [Workers Builds 文档](https://developers.cloudflare.com/workers/ci-cd/builds/)）：
 - Build command: 留空。仓库只包含 `website/`，需要先在本地运行 `python3 build.py` 并提交 `dist/`。
-- Deploy command: `npx cf deploy`（已提交 `cf init .` 生成的配置）或 `npx cf@latest deploy ./dist`
+- Deploy command: `npx cf@latest deploy ./dist`
 
 ### 3. 部署到 Cloudflare Pages
 
@@ -85,7 +83,7 @@ gh repo create daily-news-web --public --source=. --push
 ```bash
 cd website
 python3 build.py
-cf deploy                           # 或 cf deploy ./dist
+cf deploy ./dist
 ```
 
 如使用 Git 自动部署：
