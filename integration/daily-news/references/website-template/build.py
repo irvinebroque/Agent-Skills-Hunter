@@ -490,9 +490,16 @@ def generate_html(data, all_dates):
 
 def build():
     """构建网站"""
-    workspace = Path.home() / 'Documents/1-Projects/每日资讯日报'
-    output_dir = workspace / 'output'
-    dist_dir = workspace / 'website/dist'
+    website = Path(__file__).resolve().parent
+    output_dir = website.parent / 'output'
+    dist_dir = website / 'dist'
+
+    # 仅检出 website/ 的 CI 任务直接使用已提交的静态页面。
+    if not output_dir.is_dir():
+        if (dist_dir / 'index.html').is_file():
+            print('使用已构建的 dist/')
+            return
+        raise FileNotFoundError(f'未找到日报目录: {output_dir}')
 
     # 清理并重建 dist
     if dist_dir.exists():

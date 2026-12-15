@@ -478,13 +478,13 @@ python3 build.py
    ```
 
 2. **使用 `cf` CLI 初始化并部署到 Cloudflare Workers（推荐）**:
-   先安装并登录 [`cf` CLI](https://developers.cloudflare.com/cf/)（需 Node.js 22.18+）：
+   先安装并登录 [`cf` CLI](https://developers.cloudflare.com/cf/)（请使用受支持的 Node.js LTS 版本的最新补丁版）：
    ```bash
-   npm install --global cf
+   npm install --global cf@latest
    cf auth login
    ```
 
-   在已生成 `dist/` 的目录中运行 `cf init .`，`cf` 会自动检测静态输出目录并生成 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 及 `dev` / `build` / `deploy` 脚本：
+   在已生成 `dist/` 的目录中运行 `cf init .`，`cf` 会自动检测静态输出目录并生成 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 等配置文件：
    ```bash
    cf init .
    cf dev       # 本地预览
@@ -506,8 +506,8 @@ python3 build.py
 
    - **Cloudflare Workers（[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)）**:
      - 在 Cloudflare 控制台 **Workers & Pages** → **Create application** 连接 GitHub 仓库
-     - Build command: `python3 build.py`
-     - Deploy command: `npx cf deploy`（已提交 `cf init .` 配置）或 `npx cf deploy ./dist`
+     - 仓库只包含 `website/`，请在本地运行 `python3 build.py` 并提交 `dist/`，Build command 留空。
+     - Deploy command: `npx cf deploy`（已提交 `cf init .` 配置）或 `npx cf@latest deploy ./dist`
    - **Cloudflare Pages**:
      - Build command: `python3 build.py`
      - Build output: `dist`
@@ -583,7 +583,7 @@ git push origin main                # 触发 Cloudflare 部署
 
 1. **Cloudflare Workers（推荐）**：
    - **CLI 自动配置部署**：运行 `python3 build.py` 生成 `dist/` 后，执行 `cf init .` 自动生成 `cloudflare.config.ts`，再执行 `cf deploy`（或直接 `cf deploy ./dist`）。
-   - **Git 自动部署（[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)）**：推送 `website` 目录到 GitHub，在 Cloudflare 控制台连接仓库，配置 Build command `python3 build.py`、Deploy command `npx cf deploy`（或 `npx cf deploy ./dist`）。
+   - **Git 自动部署（[Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)）**：推送 `website` 目录到 GitHub，先确认仓库包含本地生成的 `dist/`，再在 Cloudflare 控制台连接仓库，Build command 留空，Deploy command 使用 `npx cf deploy`（或 `npx cf@latest deploy ./dist`）。
    - **自定义域名**（可选）：在 `cloudflare.config.ts` 的 `worker.domains` 中配置，或在 Cloudflare 控制台的 Worker 设置中添加。
 2. **Cloudflare Pages**：
    - **GitHub 仓库**：推送 website 目录到 GitHub

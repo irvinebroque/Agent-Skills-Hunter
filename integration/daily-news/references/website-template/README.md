@@ -14,11 +14,10 @@
 
 ### 1. 初始化网站
 
-在 daily-news 工作目录下：
+将模板复制到 `website/` 后，在包含 `output/` 日报的工作目录下执行：
 
 ```bash
-mkdir -p website/dist
-python3 build.py
+python3 website/build.py
 ```
 
 ### 2. 部署到 Cloudflare Workers（推荐）
@@ -27,14 +26,14 @@ Cloudflare Workers 原生支持[静态资产托管](https://developers.cloudflar
 
 #### 方式 A：使用 `cf` CLI（自动配置）
 
-1. 安装并登录 `cf` CLI（需 Node.js 22.18+）：
+1. 安装并登录 `cf` CLI（请使用受支持的 Node.js LTS 版本的最新补丁版）：
 
 ```bash
-npm install --global cf
+npm install --global cf@latest
 cf auth login
 ```
 
-2. 在已执行 `python3 build.py` 生成 `dist/` 的目录中运行 `cf init .`，自动检测静态输出目录并生成 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 及 `dev` / `build` / `deploy` 脚本，然后本地预览并部署：
+2. 在已执行 `python3 build.py` 生成 `dist/` 的目录中运行 `cf init .`，自动检测静态输出目录并生成 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 等配置文件，然后本地预览并部署：
 
 ```bash
 cd website
@@ -62,8 +61,8 @@ gh repo create daily-news-web --public --source=. --push
 ```
 
 然后在 Cloudflare 控制台 **Workers & Pages** → **Create application** 连接 GitHub 仓库（详见 [Workers Builds 文档](https://developers.cloudflare.com/workers/ci-cd/builds/)）：
-- Build command: `python3 build.py`
-- Deploy command: `npx cf deploy`（已提交 `cf init .` 生成的配置）或 `npx cf deploy ./dist`
+- Build command: 留空。仓库只包含 `website/`，需要先在本地运行 `python3 build.py` 并提交 `dist/`。
+- Deploy command: `npx cf deploy`（已提交 `cf init .` 生成的配置）或 `npx cf@latest deploy ./dist`
 
 ### 3. 部署到 Cloudflare Pages
 
@@ -128,7 +127,7 @@ website/
 ## 依赖
 
 - Python 3.8+（无第三方依赖，用于生成静态 HTML）
-- Node.js 22.18+ 与 [`cf` CLI](https://developers.cloudflare.com/cf/)（使用 CLI 部署到 Cloudflare Workers 时需要）
+- 受支持的 Node.js LTS 版本的最新补丁版与 [`cf` CLI](https://developers.cloudflare.com/cf/)（使用 CLI 部署到 Cloudflare Workers 时需要）
 
 ## 自动部署
 
@@ -139,7 +138,7 @@ website/
 在仓库 Secrets 中配置 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`（详见 [`cf` CI 文档](https://developers.cloudflare.com/cf/ci/)）：
 
 ```yaml
-name: Build and Deploy to Cloudflare Workers
+name: Deploy to Cloudflare Workers
 on:
   push:
     branches: [main]
@@ -154,9 +153,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: python3 build.py
-      # 若已提交 cf init . 生成的 package.json，可先运行 npm ci 再执行 npx cf deploy ./dist
-      - run: npx --yes cf deploy ./dist
+      # 使用本地构建并提交的 dist/。若已提交 package.json 和 package-lock.json，可先运行 npm ci 再执行 npx cf deploy ./dist。
+      - run: npx --yes cf@latest deploy ./dist
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
