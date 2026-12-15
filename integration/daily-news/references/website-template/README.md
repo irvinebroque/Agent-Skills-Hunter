@@ -14,14 +14,55 @@
 
 ### 1. 初始化网站
 
-在 daily-news 工作目录下：
+将模板复制到 `website/` 后，确认 `build.py` 中的 `workspace` 指向实际工作目录，且 `output/` 已有日报。在该工作目录下执行：
 
 ```bash
-mkdir -p website/dist
-python3 build.py
+python3 website/build.py
 ```
 
-### 2. 部署到 Cloudflare Pages
+### 2. 部署到 Cloudflare Workers（推荐）
+
+Cloudflare Workers 原生支持[静态资产托管](https://developers.cloudflare.com/workers/static-assets/)，可通过 [`cf` CLI](https://developers.cloudflare.com/cf/) 直接部署已构建的静态资产：
+
+#### 方式 A：使用 `cf` CLI 部署静态目录
+
+1. 安装并登录 `cf` CLI（请使用受支持的 Node.js LTS 版本的最新补丁版）：
+
+```bash
+npm install --global cf@latest
+cf auth login
+```
+
+2. 确认已生成 `website/dist/index.html`。可在本地浏览器打开该文件，或按需部署远程预览：
+
+```bash
+cd website
+cf previews deploy ./dist --preview-name daily-news
+```
+
+如需自定义 Worker 名称、域名（`worker.domains`）或静态资产行为，可选用 [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) 配置。
+
+确认后在 `website/` 目录部署 `dist/`，即使已运行 `cf init .` 也应指定静态目录：
+
+```bash
+cf deploy ./dist
+```
+
+#### 方式 B：连接 Git 自动部署（Workers Builds）
+
+```bash
+cd website
+git init
+git add -A
+git commit -m "Initial commit"
+gh repo create daily-news-web --public --source=. --push
+```
+
+然后在 Cloudflare 控制台 **Workers & Pages** → **Create application** 连接 GitHub 仓库（详见 [Workers Builds 文档](https://developers.cloudflare.com/workers/ci-cd/builds/)）：
+- Build command: 留空。仓库只包含 `website/`，需要先在本地运行 `python3 build.py` 并提交 `dist/`。
+- Deploy command: `npx cf@latest deploy ./dist`
+
+### 3. 部署到 Cloudflare Pages
 
 ```bash
 cd website
@@ -35,9 +76,17 @@ gh repo create daily-news-web --public --source=. --push
 - Build command: `python3 build.py`
 - Build output: `dist`
 
-### 3. 每日更新
+### 4. 每日更新
 
-生成新日报后：
+生成新日报后，使用 `cf` CLI 直接部署到 Cloudflare Workers：
+
+```bash
+cd website
+python3 build.py
+cf deploy ./dist
+```
+
+如使用 Git 自动部署：
 
 ```bash
 cd website
@@ -47,7 +96,7 @@ git commit -m "Add report for $(date +%Y-%m-%d)"
 git push origin main
 ```
 
-Cloudflare Pages 会自动重新部署。
+Cloudflare Workers（Workers Builds）或 Cloudflare Pages 会自动重新部署。
 
 ## 文件结构
 
@@ -75,12 +124,41 @@ website/
 
 ## 依赖
 
-- Python 3.8+
-- 无第三方依赖
+- Python 3.8+（无第三方依赖，用于生成静态 HTML）
+- 受支持的 Node.js LTS 版本的最新补丁版与 [`cf` CLI](https://developers.cloudflare.com/cf/)（使用 CLI 部署到 Cloudflare Workers 时需要）
 
 ## 自动部署
 
-可与 GitHub Actions 配合，实现自动生成日报后自动推送：
+可与 GitHub Actions 配合，实现自动构建并部署。
+
+### 部署到 Cloudflare Workers（推荐）
+
+在仓库 Secrets 中配置 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`（详见 [`cf` CI 文档](https://developers.cloudflare.com/cf/ci/)）：
+
+```yaml
+name: Deploy to Cloudflare Workers
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 2 * * *'  # 每天 10:00 (北京时间)
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # 使用本地构建并提交的 dist/。若已提交 package.json 和 package-lock.json，可先运行 npm ci 再执行 npx cf deploy ./dist。
+      - run: npx --yes cf@latest deploy ./dist
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+```
+
+### 部署到 GitHub Pages
 
 ```yaml
 name: Build and Deploy
